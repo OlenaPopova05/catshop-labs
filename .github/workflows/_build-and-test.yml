@@ -30,6 +30,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Cache pip downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-py311-${{ hashFiles('lab-03/requirements.txt', 'lab-03/requirements-dev.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-py311-
       - uses: ./.github/actions/lab-03-install
         with:
           python-version: '3.11'
@@ -58,3 +65,5 @@ jobs:
           push: ${{ inputs.publish }}
           tags: ${{ inputs.image }}:${{ inputs.tag }}
           labels: org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=lab-03
+          cache-to: type=gha,scope=lab-03,mode=max
