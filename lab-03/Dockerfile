@@ -8,9 +8,9 @@ FROM python:3.11-slim
 
 WORKDIR /app
 COPY --from=builder /install/ /usr/local/
-COPY --chown=2222:2222 app.py .
+COPY app.py .
 
-RUN mkdir -p /data && chown 2222:2222 /data
+RUN mkdir -p /data && chown 2222:2222 /data /app/app.py
 USER 2222:2222
 
 EXPOSE 8080

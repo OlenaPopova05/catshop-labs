@@ -6,12 +6,15 @@ on:
       - 'lab-03/**'
       - '.github/workflows/publish-lab-03.yml'
       - '.github/workflows/_build-and-test.yml'
+      - '.github/workflows/_qa.yml'
       - '.github/actions/lab-03-install/**'
+      - '!lab-03/published.txt'
   pull_request:
     paths:
       - 'lab-03/**'
       - '.github/workflows/publish-lab-03.yml'
       - '.github/workflows/_build-and-test.yml'
+      - '.github/workflows/_qa.yml'
       - '.github/actions/lab-03-install/**'
   workflow_dispatch:
 
@@ -36,9 +39,25 @@ jobs:
       tag: ${{ github.sha }}
       publish: true
 
-  report-published-image:
+  qa:
     needs: publish-image
+    uses: ./.github/workflows/_qa.yml
+    with:
+      image: ghcr.io/olenapopova05/catshop-lab-03@${{ needs.publish-image.outputs.digest }}
+
+  report-published-image:
+    needs: [publish-image, qa]
     runs-on: ubuntu-24.04
+    env:
+      PUBLISHED_IMAGE: ghcr.io/olenapopova05/catshop-lab-03@${{ needs.publish-image.outputs.digest }}
     steps:
-      - name: Report immutable image reference
-        run: echo "Published ghcr.io/olenapopova05/catshop-lab-03@${{ needs.publish-image.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+      - name: Record QA-approved image
+        run: |
+          printf '%s\n' "$PUBLISHED_IMAGE" > lab-03/published.txt
+          echo "QA passed for $PUBLISHED_IMAGE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Save published image reference
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-03-published-digest
+          path: lab-03/published.txt
