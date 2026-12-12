@@ -48,3 +48,47 @@ resource "docker_container" "postgres" {
     container_path = "/var/lib/postgresql/data"
   }
 }
+
+resource "docker_image" "nginx" {
+  name         = "nginx:1.27-alpine"
+  keep_locally = true
+}
+
+resource "docker_container" "web" {
+  count = 2
+
+  name     = "web-${count.index}"
+  hostname = "web-${count.index}"
+  image    = docker_image.nginx.image_id
+
+  networks_advanced {
+    name = docker_network.lab.name
+  }
+
+  upload {
+    file    = "/etc/nginx/nginx.conf"
+    content = file("${path.module}/web.conf")
+  }
+}
+
+resource "docker_container" "proxy" {
+  name  = "lab-04-proxy"
+  image = docker_image.nginx.image_id
+
+  networks_advanced {
+    name = docker_network.lab.name
+  }
+
+  ports {
+    internal = 80
+    external = var.port
+    ip       = var.bind_ip
+  }
+
+  upload {
+    file = "/etc/nginx/nginx.conf"
+    content = templatefile("${path.module}/nginx.conf.tftpl", {
+      web_hosts = docker_container.web[*].name
+    })
+  }
+}
