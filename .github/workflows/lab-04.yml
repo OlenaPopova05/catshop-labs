@@ -25,6 +25,8 @@ permissions:
 jobs:
   deploy:
     uses: kse-ci-cd-basics-course/catshop-grader/.github/workflows/lab-04-deploy.yml@v1
+    with:
+      destroy: ${{ github.event_name == 'workflow_dispatch' && github.ref_name == 'lab-04-destroy' }}
 
   config:
     name: "section · config"
