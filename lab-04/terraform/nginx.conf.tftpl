@@ -1,0 +1,17 @@
+events {}
+
+http {
+    upstream web_pool {
+%{ for host in web_hosts ~}
+        server ${host}:80;
+%{ endfor ~}
+    }
+
+    server {
+        listen 80;
+
+        location / {
+            proxy_pass http://web_pool;
+        }
+    }
+}
