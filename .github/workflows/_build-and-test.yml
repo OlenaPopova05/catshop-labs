@@ -16,6 +16,10 @@ on:
         required: false
         default: false
         type: boolean
+      python-version:
+        description: Python version for unit tests
+        type: string
+        default: '3.11'
     outputs:
       digest:
         description: Digest returned by the published image build
@@ -33,12 +37,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-py311-${{ hashFiles('lab-03/requirements.txt', 'lab-03/requirements-dev.txt') }}
+          key: ${{ runner.os }}-pip-py${{ inputs.python-version }}-${{ hashFiles('lab-03/requirements.txt', 'lab-03/requirements-dev.txt') }}
           restore-keys: |
-            ${{ runner.os }}-pip-py311-
+            ${{ runner.os }}-pip-py${{ inputs.python-version }}-
       - uses: ./.github/actions/lab-03-install
         with:
-          python-version: '3.11'
+          python-version: ${{ inputs.python-version }}
           working-directory: lab-03
       - name: Run unit tests
         run: python -m pytest -q lab-03/tests
