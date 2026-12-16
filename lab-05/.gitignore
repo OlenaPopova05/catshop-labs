@@ -1,0 +1,15 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+tfplan
+.terraformrc
+terraform.rc
+credentials.tfrc.json
+.terraform.lock.hcl.bak
+crash.log
+crash.*.log
+.env.*
+!.env.example
