@@ -39,6 +39,6 @@ resource "docker_container" "edge" {
 
   upload {
     file    = "/etc/nginx/nginx.conf"
-    content = file("${path.module}/nginx.conf")
+    content = file("${path.module}/nginx.conf.tftpl")
   }
 }
