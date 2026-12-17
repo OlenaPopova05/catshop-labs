@@ -3,6 +3,12 @@ variable "docker_host" {
   type        = string
 }
 
+variable "replicas" {
+  description = "Number of Nginx web replicas behind the proxy."
+  type        = number
+  default     = 2
+}
+
 variable "port" {
   description = "Host port assigned to the Nginx proxy."
   type        = number

@@ -27,7 +27,8 @@ resource "docker_volume" "postgres" {
 }
 
 resource "docker_image" "postgres" {
-  name = "postgres:16-alpine"
+  name         = "postgres:16-alpine"
+  keep_locally = true
 }
 
 resource "random_password" "postgres" {
@@ -55,7 +56,7 @@ resource "docker_image" "nginx" {
 }
 
 resource "docker_container" "web" {
-  count = 2
+  count = var.replicas
 
   name     = "web-${count.index}"
   hostname = "web-${count.index}"
