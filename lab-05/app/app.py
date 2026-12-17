@@ -20,14 +20,79 @@ Do not change this file in lab 5. Lab 6 changes it, and that is lab 6.
 """
 import hashlib
 import json
+import logging
 import os
 import socket
+import sys
 import time
 from pathlib import Path
+from uuid import uuid4
 
-from flask import Flask, jsonify, request
+from flask import Flask, Response, g, has_request_context, jsonify, request
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
 app = Flask(__name__)
+
+REQUESTS = Counter("app_requests_total", "HTTP requests", ("route", "status"))
+ERRORS = Counter("app_errors_total", "HTTP responses with a 5xx status")
+LATENCY = Histogram(
+    "app_request_seconds",
+    "HTTP request duration in seconds",
+    ("route",),
+    buckets=(
+        0.00005, 0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01,
+        0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5,
+    ),
+)
+
+
+class JsonFormatter(logging.Formatter):
+    def format(self, record):
+        entry = {
+            "level": record.levelname,
+            "message": record.getMessage(),
+            "request_id": g.get("request_id") if has_request_context() else None,
+        }
+        if hasattr(record, "route"):
+            entry["route"] = record.route
+        if hasattr(record, "status"):
+            entry["status"] = record.status
+        return json.dumps(entry)
+
+
+stdout_handler = logging.StreamHandler(sys.stdout)
+stdout_handler.setFormatter(JsonFormatter())
+app.logger.handlers = [stdout_handler]
+app.logger.setLevel(logging.INFO)
+app.logger.propagate = False
+
+werkzeug_logger = logging.getLogger("werkzeug")
+werkzeug_logger.handlers = [stdout_handler]
+werkzeug_logger.setLevel(logging.WARNING)  # Flask logs requests with their IDs.
+werkzeug_logger.propagate = False
+
+
+@app.before_request
+def start_request():
+    g.started_at = time.perf_counter()
+    g.request_id = request.headers.get("X-Request-ID") or uuid4().hex
+    g.route = request.url_rule.rule if request.url_rule else "unmatched"
+    app.logger.info("Request started", extra={"route": g.route})
+
+
+@app.after_request
+def finish_request(response):
+    duration = time.perf_counter() - g.started_at
+    status = response.status_code
+    response.headers["X-Request-ID"] = g.request_id
+    # Successful scrapes would add periodic traffic to the measurements.
+    if request.endpoint != "metrics" or status >= 500:
+        REQUESTS.labels(route=g.route, status=status).inc()
+        LATENCY.labels(route=g.route).observe(duration)
+    if status >= 500:
+        ERRORS.inc()
+    app.logger.info("Request completed", extra={"route": g.route, "status": status})
+    return response
 
 # ── what the environment decides ─────────────────────────────────────────────
 # The name of the environment. Deliberately NOT part of the configuration hash
@@ -118,12 +183,14 @@ def init_db():
                     "CREATE TABLE IF NOT EXISTS visits ("
                     "  id serial PRIMARY KEY, at timestamptz DEFAULT now())"
                 )
-            print(f"db ready after {attempt} attempt(s)", flush=True)
+            app.logger.info("Database ready after %s attempt(s)", attempt)
             return True
         except Exception as exc:  # noqa: BLE001 — any driver error means "not yet"
-            print(f"db not ready ({attempt}/{DB_RETRIES}): {exc}", flush=True)
+            app.logger.warning(
+                "Database not ready (%s/%s): %s", attempt, DB_RETRIES, type(exc).__name__
+            )
             time.sleep(1)
-    print("giving up on the database — /visits will answer 503", flush=True)
+    app.logger.error("Database unavailable after retries")
     return False
 
 
@@ -142,6 +209,11 @@ def bump_file():
 
 
 # ── routes ───────────────────────────────────────────────────────────────────
+@app.get("/metrics")
+def metrics():
+    return Response(generate_latest(), content_type=CONTENT_TYPE_LATEST)
+
+
 @app.get("/health")
 def health():
     """Liveness. Says nothing about the database, on purpose."""
@@ -182,7 +254,7 @@ def whoami():
         env=APP_ENV,
         instance=os.environ.get("INSTANCE_ID", socket.gethostname()),
         forwarded_for=request.headers.get("X-Forwarded-For"),
-        request_id=request.headers.get("X-Request-ID"),
+        request_id=g.request_id,
     )
 
 
@@ -221,10 +293,11 @@ if __name__ == "__main__":
     if DATABASE_URL:
         init_db()
     port = int(os.environ.get("PORT", "8080"))
-    print(
-        f"catshop up on {port} env={APP_ENV} config={config_hash()} "
-        f"store={'postgres' if DATABASE_URL else COUNTER_FILE}",
-        flush=True,
+    app.logger.info(
+        "Catshop starting on port %s env=%s store=%s",
+        port,
+        APP_ENV,
+        "postgres" if DATABASE_URL else "file",
     )
     # Threaded, single process. One process is why a counter in memory is a
     # counter, which matters the moment lab 6 adds one.
