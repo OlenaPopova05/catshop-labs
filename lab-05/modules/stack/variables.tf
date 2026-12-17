@@ -3,6 +3,17 @@ variable "environment" {
   type        = string
 }
 
+variable "replicas" {
+  description = "Number of application copies in this environment."
+  type        = number
+  default     = 2
+
+  validation {
+    condition     = var.replicas >= 1 && floor(var.replicas) == var.replicas
+    error_message = "The number of replicas must be a positive integer."
+  }
+}
+
 variable "image_ref" {
   description = "Catshop image reference pinned to its registry digest."
   type        = string

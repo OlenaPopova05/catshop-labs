@@ -47,7 +47,7 @@ resource "docker_image" "app" {
 }
 
 resource "docker_container" "app" {
-  count = 2
+  count = var.replicas
 
   name     = "${local.name}-app-${count.index}"
   hostname = "${local.name}-app-${count.index}"
