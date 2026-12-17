@@ -1,6 +1,7 @@
 events {}
 
 http {
+    access_log /dev/stdout;
     resolver 127.0.0.11 valid=5s ipv6=off;
     resolver_timeout 2s;
 
@@ -14,6 +15,15 @@ http {
         location = /health {
             default_type text/plain;
             return 200 "ok\n";
+        }
+
+        location ~ ^/(integration|prod)/metrics(?:/|$) {
+            if ($http_x_forwarded_for != "") {
+                return 403;
+            }
+            set $upstream lab-05-$1-proxy:80;
+            rewrite ^/(integration|prod)(/.*)$ $2 break;
+            proxy_pass http://$upstream;
         }
 
         location /integration/ {
