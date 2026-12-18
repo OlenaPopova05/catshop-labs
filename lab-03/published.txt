@@ -1,0 +1,1 @@
+ghcr.io/olenapopova05/catshop-lab-03@sha256:a4f4df82bf7b5a099fb2806e9d8fa619d3b6f4fcb2950fd06e03c6ce32d57a51
