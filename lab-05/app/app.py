@@ -30,6 +30,7 @@ from uuid import uuid4
 
 from flask import Flask, Response, g, has_request_context, jsonify, request
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from werkzeug.serving import run_simple
 
 app = Flask(__name__)
 
@@ -301,4 +302,4 @@ if __name__ == "__main__":
     )
     # Threaded, single process. One process is why a counter in memory is a
     # counter, which matters the moment lab 6 adds one.
-    app.run(host="0.0.0.0", port=port, threaded=True)
+    run_simple("0.0.0.0", port, app, threaded=True)
