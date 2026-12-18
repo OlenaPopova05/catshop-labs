@@ -132,6 +132,16 @@ jobs:
             -backend-config="lock_address=$STATE_LOCK" \
             -backend-config="unlock_address=$STATE_LOCK"
       - run: terraform apply -no-color -input=false -auto-approve
+      - name: Check that the Terraform plan is empty
+        run: &check-empty-plan |
+          status=0
+          terraform plan -no-color -input=false -detailed-exitcode >/dev/null || status=$?
+          case "$status" in
+            0) echo "$GITHUB_JOB: no changes (terraform plan exit 0)" ;;
+            2) echo "::error::$GITHUB_JOB: Terraform still proposes changes after apply" ;;
+            *) echo "::error::$GITHUB_JOB: Terraform plan failed with exit $status" ;;
+          esac
+          exit "$status"
 
   integration:
     needs: [resolve, edge]
@@ -158,11 +168,14 @@ jobs:
         run: docker pull "$TF_VAR_image_ref"
       - *terraform-init
       - name: Apply environment
-        env:
+        env: &terraform-environment
           TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
           TF_VAR_app_secret: ${{ secrets.APP_SECRET }}
           TF_VAR_cat_greeting: ${{ vars.CAT_GREETING }}
         run: terraform apply -no-color -input=false -auto-approve
+      - name: Check that the Terraform plan is empty
+        env: *terraform-environment
+        run: *check-empty-plan
       - name: Verify the public deployment
         env:
           PUBLIC_URL: ${{ needs.edge.outputs.url }}
